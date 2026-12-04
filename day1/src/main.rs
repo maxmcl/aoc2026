@@ -11,15 +11,17 @@ fn main() {
         *counts.entry(num).or_default() += 1;
     }
 
-    let mut heap = std::collections::BinaryHeap::<(usize, Num)>::with_capacity(counts.len());
+    let mut heap = std::collections::BinaryHeap::<std::cmp::Reverse<(usize, Num)>>::with_capacity(
+        counts.len(),
+    );
     for (value, count) in counts {
-        heap.push((count, value));
+        heap.push(std::cmp::Reverse((count, value)));
     }
 
     let mut product: u64 = 1;
     const N: usize = 3;
     for _ in 1..=N {
-        product *= heap.pop().expect("at least {N} items").1 as u64;
+        product *= heap.pop().expect("at least {N} items").0.1 as u64;
     }
     println!("{product}");
 }
