@@ -1,5 +1,5 @@
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug)]
 enum Color {
     Red = 1,
     Orange = 2,
@@ -14,30 +14,33 @@ impl Color {
         Color::Red
     }
 
-    fn move_to(&mut self, next: Color) -> usize {
-        let distance = {
-            let next_num = next as u8;
-            let self_num = *self as u8;
-            if next > *self {
-                next_num - self_num
-            } else {
-                Color::Violet as u8 - self_num + next_num
-            }
-        } as usize;
-        *self = next;
-        distance
+    fn as_index(&self) -> usize {
+        *self as usize - 1
+    }
+
+    fn move_back(&mut self) {
+        use Color::*;
+        *self = match *self {
+            Red => Violet,
+            Orange => Red,
+            Yellow => Orange,
+            Green => Yellow,
+            Blue => Green,
+            Violet => Blue,
+        }
     }
 }
 
 impl From<char> for Color {
     fn from(value: char) -> Self {
+        use Color::*;
         match value {
-            'r' => Color::Red,
-            'o' => Color::Orange,
-            'y' => Color::Yellow,
-            'g' => Color::Green,
-            'b' => Color::Blue,
-            'v' => Color::Violet,
+            'r' => Red,
+            'o' => Orange,
+            'y' => Yellow,
+            'g' => Green,
+            'b' => Blue,
+            'v' => Violet,
             _ => panic!("Invalid color: {value}"),
         }
     }
@@ -46,27 +49,31 @@ impl From<char> for Color {
 fn main() {
     let file = std::fs::read_to_string(std::env::args().nth(1).expect("path to input"))
         .expect("valid file");
-    let program = file.trim_end().chars().map(Color::from);
+    let mut color_to_count = [0_usize; 6];
+    for color in file.trim_end().chars().map(Color::from) {
+        color_to_count[color.as_index()] += 1
+    }
+
     let mut color = Color::new();
     let mut distance = 0;
-    for next in program {
-        distance += color.move_to(next);
+    'outter: loop {
+        /* Maximizing the distance means searching from the same color, backwards,
+        until all colors have been checked once */
+        for shift in (1..=6_usize).rev() {
+            let index = color.as_index();
+            if color_to_count[index] > 0 {
+                distance += shift;
+                color_to_count[index] -= 1;
+                continue 'outter;
+            }
+            color.move_back();
+        }
+        if color_to_count.iter().any(|&count| count > 0) {
+            panic!(
+                "Failed to find move from {color:?} but color_to_count is not empty: {color_to_count:?}",
+            );
+        }
+        break;
     }
     println!("{distance}");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_move_to() {
-        assert_eq!(Color::Red.move_to(Color::Violet), 5);
-        assert_eq!(Color::Violet.move_to(Color::Red), 1);
-
-        assert_eq!(Color::Orange.move_to(Color::Blue), 3);
-        assert_eq!(Color::Blue.move_to(Color::Orange), 3);
-
-        assert_eq!(Color::Red.move_to(Color::Red), 6);
-    }
 }
